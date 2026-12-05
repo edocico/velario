@@ -20,7 +20,9 @@ Per ogni libreria si compilano tutte le colonne, leggendo le fonti e non a memor
 | Licenza | Deve essere tra quelle ammesse | `Cargo.toml` della libreria |
 | Verdetto | approvata / sostituita da … / rifiutata, con motivo | |
 
-**Criteri di rifiuto:** avviso RustSec aperto senza correzione; nessun rilascio da oltre 24 mesi; licenza non ammessa; per una primitiva crittografica, assenza di vettori di prova ufficiali superati nel nostro test. Una primitiva rifiutata si sostituisce con `aws-lc-rs` (o `ring`) e la scelta si annota in `docs/DECISIONS.md`.
+**Criteri di rifiuto:** avviso RustSec aperto senza correzione; progetto dichiarato non più mantenuto, oppure segnalazioni di sicurezza rimaste senza risposta (un progetto maturo e stabile senza rilasci recenti non è per questo rifiutato); licenza non ammessa; per una primitiva crittografica, assenza di vettori di prova ufficiali superati nel nostro test.
+
+**Se una libreria è rifiutata:** ci si ferma e si chiede a Edo, presentando le alternative trovate e verificate con gli stessi criteri. Non è detto che un'alternativa unica copra tutto: per esempio va verificato, e non dato per scontato, quali tra XChaCha20-Poly1305, AES-SIV e Argon2id siano offerti da `aws-lc-rs`, `ring` o `libsodium`. La scelta si annota in `docs/DECISIONS.md`.
 
 **Licenze ammesse:** MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib.
 

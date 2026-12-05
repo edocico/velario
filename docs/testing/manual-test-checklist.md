@@ -22,7 +22,8 @@ Stato: bozza. Va completata a ogni tappa con le prove delle funzioni aggiunte. L
 
 ## A. Installazione
 
-- [ ] A1. Installa Velario seguendo solo la guida. *Deve riuscire senza cercare aiuto altrove.*
+- [ ] A1. (T7) Installa Velario seguendo solo il capitolo "Installare Velario" della guida. *Deve riuscire senza cercare aiuto altrove.* Prima della tappa 7: compila dal sorgente seguendo il README e annota ogni passo poco chiaro.
+- [ ] A1b. (Linux) Su un sistema senza `fuse3` installato, avvia Velario. *L'app dice cosa manca e come installarlo.*
 - [ ] A2. (Mac) Al primo avvio segui l'installazione guidata di macFUSE. *Velario si accorge da sola quando è pronto. Non viene chiesto di abbassare la sicurezza del Mac né di riavviare in modalità di recupero.*
 - [ ] A3. Avvia `velario --version` dal terminale. *Stampa la versione.*
 - [ ] A4. Controlla che l'icona di Velario compaia nella barra di sistema.
@@ -42,8 +43,9 @@ Stato: bozza. Va completata a ogni tappa con le prove delle funzioni aggiunte. L
 ## C. Recupero
 
 - [ ] C1. Premi **Ho dimenticato la password**, inserisci le 24 parole, scegli una password nuova. *La cassaforte si apre; la password vecchia non funziona più.*
-- [ ] C2. Inserisci le 24 parole con una parola sbagliata. *L'app dice quale parola non è valida.*
-- [ ] C3. Esporta la copia dell'intestazione. Chiudi Velario, rinomina `vault.velario` e `vault.velario.bak`, riapri. *L'app dice che l'intestazione manca e offre di ripristinarla dalla copia esportata. Dopo il ripristino la cassaforte si apre.*
+- [ ] C2. Inserisci le 24 parole con una parola che non esiste (per esempio `zzzz`). *L'app dice quale parola non è valida.*
+- [ ] C2b. Inserisci le 24 parole scambiandone due di posto. *L'app dice che le parole non corrispondono e invita a ricontrollare l'ordine, senza indicare una parola precisa.*
+- [ ] C3. Salva la copia della serratura. Chiudi Velario, rinomina `vault.velario` e `vault.velario.bak`, riapri. *L'app dice che manca la serratura della cassaforte e offre di ripristinarla dalla copia salvata. Dopo il ripristino la cassaforte si apre.*
 - [ ] C4. Crea una seconda cassaforte rifiutando le parole di recupero. *L'app chiede conferma con un avviso esplicito sulla perdita dei file.*
 - [ ] C5. (T5) Crea un recupero diviso 2 su 3. Recupera con i fogli 1 e 3. *Funziona. Con un solo foglio non funziona.*
 - [ ] C6. (T5) Aggiungi una password d'emergenza e apri la cassaforte con quella.
@@ -52,7 +54,7 @@ Stato: bozza. Va completata a ogni tappa con le prove delle funzioni aggiunte. L
 
 Per ognuna: apri la cassaforte, esegui l'azione, poi verifica che la cassaforte sia chiusa.
 
-- [ ] D1. Metti il computer in stop e riattivalo.
+- [ ] D1. Metti il computer in sospensione e riattivalo.
 - [ ] D2. Chiudi e riapri il coperchio del portatile.
 - [ ] D3. Blocca lo schermo.
 - [ ] D4. Cambia utente senza uscire.
@@ -102,7 +104,7 @@ Per ogni servizio che usi (iCloud Drive, Dropbox, Google Drive, OneDrive, Nextcl
 
 ## I. Riservatezza sul computer
 
-- [ ] I1. Con la cassaforte aperta, accedi con un altro utente del computer e prova a leggere il disco virtuale. *Accesso negato.*
+- [ ] I1. Con la cassaforte aperta, accedi con un altro utente del computer **senza privilegi di amministratore** e prova a leggere il disco virtuale. *Accesso negato.* Ripeti su Mac con ciascun backend disponibile (macFUSE con FSKit, FUSE-T).
 - [ ] I2. (Mac) Cerca con Spotlight una parola contenuta solo in un documento della cassaforte. *Nessun risultato, sia a cassaforte aperta sia chiusa.*
 - [ ] I3. Dopo aver bloccato, controlla l'elenco dei file recenti del sistema. *Annota cosa resta visibile: è un limite dichiarato, deve corrispondere a quanto dice la guida.*
 - [ ] I4. Digita la password nella finestra e prova a copiarla dal campo. *Non si può copiare.*
@@ -120,7 +122,7 @@ Per ogni servizio che usi (iCloud Drive, Dropbox, Google Drive, OneDrive, Nextcl
 ## K. File singolo e contatti (T6)
 
 - [ ] K1. Cifra un file con password, poi decifralo. *Identico all'originale.*
-- [ ] K2. Crea la tua identità, scambiala con una seconda persona (o un secondo computer), aggiungila ai contatti verificando il codice breve.
+- [ ] K2. Copia il tuo indirizzo Velario, scambialo con quello di una seconda persona (o di un secondo computer), aggiungila ai contatti confrontando il codice di verifica.
 - [ ] K3. Cifra un file per quel contatto. *Lui lo apre; tu, senza essere tra i destinatari, no.*
 - [ ] K4. Apri con lo strumento `age` ufficiale un file cifrato da Velario, e viceversa.
 - [ ] K5. Cifra una cartella intera e riaprila.

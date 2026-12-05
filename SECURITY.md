@@ -10,6 +10,8 @@ Velario is under development and **has not yet had an independent security revie
 
 Non aprire una issue pubblica per un problema di sicurezza. Usa la segnalazione privata di GitHub: scheda **Security** del repository, poi **Report a vulnerability**.
 
+(Il proprietario deve attivare la segnalazione privata nelle impostazioni del repository quando diventa pubblico.)
+
 Please do not open a public issue for a security problem. Use GitHub private vulnerability reporting: the repository's **Security** tab, then **Report a vulnerability**.
 
 Indica: versione o commit, sistema operativo, passi per riprodurre, e l'effetto (cosa può leggere, alterare o bloccare un attaccante).

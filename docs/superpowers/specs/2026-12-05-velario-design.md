@@ -530,7 +530,7 @@ I bozzetti fissano contenuto, ordine e parole di ogni schermata. Colori, caratte
 |   [x] Dopo [ 15 ] minuti senza uso                           |
 |--------------------------------------------------------------|
 |  Manutenzione                                                |
-|   [Controlla integrità]  [Salva copia dell'intestazione]     |
+|   [Controlla integrità]  [Salva copia della serratura]      |
 |   [Importa file...]      [Rimuovi dall'elenco]               |
 +--------------------------------------------------------------+
 ```

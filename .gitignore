@@ -1,0 +1,26 @@
+# Rust
+/target/
+**/target/
+# cargo-fuzz
+**/fuzz/artifacts/
+**/fuzz/corpus/
+**/fuzz/coverage/
+# Python reference implementation
+.venv/
+__pycache__/
+*.pyc
+# Editors and OS
+.DS_Store
+._*
+.idea/
+.vscode/
+*.swp
+# Never commit secrets or real vaults
+.env
+.env.*
+*.pem
+*.key
+*.velario/
+vault.velario
+vault.velario.bak
+*.vtmp

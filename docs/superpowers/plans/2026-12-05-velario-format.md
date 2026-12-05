@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust stabile (edizione 2021). Crittografia: famiglia RustCrypto (`chacha20poly1305`, `aes-siv`, `argon2`, `hkdf`, `hmac`, `sha2`), `zeroize`, `rand_core`, `unicode-normalization`, `serde`/`serde_json`, `base64`, `data-encoding`. Test: `proptest`, `cargo-fuzz`. Riferimento: Python 3 con `pycryptodome` e `argon2-cffi`. Le versioni esatte e l'eventuale sostituzione di una libreria si decidono nel Task 1.
 
-**Spec:** `docs/superpowers/specs/2026-12-05-velario-design.md`. Dove questo piano fissa un valore che il documento lascia aperto, vale il piano e il Task 2 lo riporta nella specifica del formato.
+**Spec:** `docs/superpowers/specs/2026-12-05-velario-design.md`. Dove questo piano fissa un valore che il documento lascia aperto, vale il piano e il Task 2 verifica che la specifica del formato lo riporti.
 
 **Piani successivi (uno per tappa, non in questo documento):** 0-bis prototipi macOS e interfaccia grafica (richiede un Mac); 2 cassaforte e disco virtuale su Linux, agente, CLI; 3 macOS; 4 finestra e guida integrata; 5 lucchetti avanzati; 6 file singolo age; 7 pacchetti; 8 revisione e 1.0.
 
@@ -27,7 +27,7 @@
 
 ## Costanti del formato (versione 1)
 
-Questi valori sono decisioni. Il Task 2 li trascrive nella specifica; i Task 3-11 li implementano.
+Questi valori sono decisioni, già riportate nella specifica in bozza. Il Task 2 verifica la corrispondenza; i Task 3-11 li implementano.
 
 | Nome | Valore |
 | --- | --- |
@@ -76,6 +76,8 @@ Questi valori sono decisioni. Il Task 2 li trascrive nella specifica; i Task 3-1
 | Argon2id profilo telefono | `m_kib` 262 144, `t` 4, `p` 4 |
 | Limiti Argon2id accettati | `m_kib` da 65 536 a 4 194 304; `t` da 3 a 64; `p` da 1 a 16 |
 | Limiti dell'intestazione | file al massimo 1 048 576 byte; da 1 a 32 lucchetti |
+| Altri limiti | `extra`: chiavi e valori al massimo 1 024 byte; nome codificato su disco al massimo 255 caratteri; contenuto di un file `name` al massimo 512 byte; identificativi dei lucchetti unici nell'intestazione |
+| File temporanei | suffisso `.vtmp`, ignorati in lettura |
 
 ## Review Focus
 
@@ -99,8 +101,10 @@ LICENSE-MIT, LICENSE-APACHE
 README.md
 docs/superpowers/specs/2026-12-05-velario-design.md   copia del documento di progetto
 docs/superpowers/plans/2026-12-05-velario-format.md   questo piano
-docs/deps/crate-review.md          scheda di verifica delle librerie
-docs/format/velario-vault-format-v1.md                specifica del formato
+docs/deps/crate-review.md          scheda di verifica delle librerie (candidati presenti)
+docs/ROADMAP.md                    tabella di marcia di tutte le tappe
+docs/DECISIONS.md                  registro delle decisioni
+docs/format/velario-vault-format-v1.md                specifica del formato (bozza presente)
 crates/velario-format/
   Cargo.toml
   src/lib.rs        forbid(unsafe_code), moduli, riesportazioni
@@ -130,15 +134,16 @@ tools/refimpl/requirements.txt
 ### Task 1: Workspace, controlli automatici e verifica delle librerie
 
 **Files:**
-- Create: `Cargo.toml`, `rust-toolchain.toml`, `deny.toml`, `.github/workflows/ci.yml`, `crates/velario-format/Cargo.toml`, `crates/velario-format/src/lib.rs`, `docs/deps/crate-review.md`
-- Modify: `README.md`
+- Create: `Cargo.toml`, `rust-toolchain.toml`, `deny.toml`, `.github/workflows/ci.yml`, `crates/velario-format/Cargo.toml`, `crates/velario-format/src/lib.rs`
+- Modify: `docs/deps/crate-review.md` (esiste con i candidati e le colonne da compilare), `README.md`, `AGENTS.md` (sezione "Stato del progetto")
+- Già presenti, da non ricreare: `LICENSE-MIT`, `LICENSE-APACHE`, `.gitignore`, `SECURITY.md`, `CONTRIBUTING.md`, `.github/PULL_REQUEST_TEMPLATE.md`
 
 **Interfaces:**
 - Produces: l'elenco delle dipendenze approvate con versione esatta, in `docs/deps/crate-review.md` e in `crates/velario-format/Cargo.toml`. I task successivi usano solo quelle.
 
 - [ ] **Step 1:** Crea il workspace con il crate `velario-format` (licenza `MIT OR Apache-2.0`, `#![forbid(unsafe_code)]`, un test `smoke` che verifica `2 + 2 == 4`).
-- [ ] **Step 2:** Leggi `AGENTS.md` e `docs/superpowers/specs/2026-12-05-velario-design.md`, già presenti nel repository, e verifica che `README.md` rimandi a entrambi.
-- [ ] **Step 3:** Per ogni libreria del Tech Stack compila una riga in `docs/deps/crate-review.md` con: versione corrente su crates.io, data dell'ultimo rilascio, numero di manutentori, revisioni di sicurezza indipendenti (con link), avvisi RustSec aperti, uso di `unsafe`, verdetto (approvata, sostituita da, rifiutata). Criterio di rifiuto: avviso RustSec aperto senza correzione, oppure nessun rilascio da oltre 24 mesi. Per una primitiva crittografica rifiutata, sostituisci con `aws-lc-rs` e annotalo.
+- [ ] **Step 2:** Leggi `AGENTS.md`, `docs/superpowers/specs/2026-12-05-velario-design.md`, `docs/format/velario-vault-format-v1.md`, `docs/ROADMAP.md` e `docs/DECISIONS.md`, già presenti nel repository.
+- [ ] **Step 3:** Per ogni riga della tabella "Tappa 1" e "Riferimento Python" di `docs/deps/crate-review.md` compila tutte le colonne seguendo la sezione "Come si verifica una libreria" dello stesso file: versione corrente su crates.io, data dell'ultimo rilascio, manutenzione, revisioni di sicurezza indipendenti (con link), avvisi RustSec, uso di `unsafe`, dipendenze transitive, licenza, verdetto (approvata, sostituita da, rifiutata). Aggiorna la riga "Stato attuale" in cima al file. Criterio di rifiuto: avviso RustSec aperto senza correzione, oppure nessun rilascio da oltre 24 mesi. Per una primitiva crittografica rifiutata, sostituisci con `aws-lc-rs` e annotalo.
 - [ ] **Step 4:** Aggiungi le dipendenze approvate a `Cargo.toml` con versione esatta (`=x.y.z`) e committa `Cargo.lock`.
 - [ ] **Step 5:** Configura `deny.toml`: licenze ammesse MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib; avvisi di sicurezza come errore; sorgenti solo crates.io.
 - [ ] **Step 6:** Scrivi `ci.yml` con i job: `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo test --workspace`; `cargo deny check`; `cargo audit`.
@@ -149,31 +154,33 @@ Expected: tutti i comandi terminano con codice 0; `test smoke ... ok`.
 
 - [ ] **Step 8: Commit** `chore: scaffold workspace, CI and dependency review`
 
-### Task 2: Specifica del formato
+### Task 2: Revisione e chiusura della specifica del formato
+
+La specifica esiste già in bozza (`docs/format/velario-vault-format-v1.md`), scritta in fase di progetto. Questo task la verifica riga per riga prima che qualsiasi codice vi si appoggi.
 
 **Files:**
-- Create: `docs/format/velario-vault-format-v1.md`
+- Modify: `docs/format/velario-vault-format-v1.md`
 
 **Interfaces:**
-- Consumes: tabella "Costanti del formato" di questo piano; sezione "Formato della cassaforte" e "Chiavi e recupero" del documento di progetto.
-- Produces: il documento normativo. Il Task 12 scrive l'implementazione di riferimento leggendo solo questo file.
+- Consumes: tabella "Costanti del formato" di questo piano; sezioni "Formato della cassaforte" e "Chiavi e recupero" del documento di progetto; `docs/DECISIONS.md`.
+- Produces: il documento normativo, senza ambiguità. Il Task 12 scrive l'implementazione di riferimento leggendo solo questo file.
 
-- [ ] **Step 1:** Scrivi la specifica in inglese con queste sezioni, in quest'ordine: Scope and threat model; Notation; Cryptographic primitives; Key hierarchy; Vault header file; Key slots and key derivation; Directory layout; Name encryption and encoding; Long names; Records (directory pointer, symlink, directory id backup); File format (key record, length record, chunks, padding); Limits on unauthenticated input; Known limitations; Versioning. Ogni valore della tabella compare una volta, con lo stesso nome.
-- [ ] **Step 2:** Per ogni operazione scrivi lo pseudocodice esatto di cifratura e di decifratura, compreso l'ordine dei controlli (prima i limiti, poi l'autenticazione, poi l'uso).
-- [ ] **Step 3:** Definisci Padmé con questo pseudocodice e questi esempi:
+- [ ] **Step 1: Confronto con le costanti.** Per ogni riga della tabella "Costanti del formato" trova il punto corrispondente nella specifica e verifica che nome, valore, lunghezza, ordine dei campi, endianness ed etichette coincidano carattere per carattere. Annota ogni differenza in un elenco.
+- [ ] **Step 2: Confronto con le fonti.** Apri RFC 5297, RFC 5869, RFC 9106, draft-irtf-cfrg-xchacha, RFC 4648, BIP-0039, SLIP-0039, la specifica CTAP 2.1 per `hmac-secret` e l'articolo su Padmé. Verifica che la specifica usi ogni primitiva come la fonte prescrive (ordine degli argomenti di HKDF, dimensione della chiave di AES-SIV, ordine dei dati associati di SIV, codifica dei bit di BIP-39, formula di Padmé). Annota ogni differenza.
+- [ ] **Step 3: Ricalcolo degli esempi.** Ricalcola a mano o con uno script usa e getta gli esempi numerici delle sezioni 12.4 e 12.5 (`padme` e `physical_len`). I valori attesi sono:
 
 ```text
-padme(L): if L <= 1 return L
-          E = floor(log2(L)); S = floor(log2(E)) + 1
-          mask = 2^(E - S) - 1
-          return (L + mask) AND NOT mask
 padme(0)=0  padme(1)=1  padme(2)=2  padme(1000)=1024
 padme(65536)=65536  padme(1000000)=1015808
 padme(53687091200)=53687091200  padme(53687091201)=54223962112
+physical_len: 0->132  1->173  65536->65708  65537->65749  131072->131284
 ```
 
-- [ ] **Step 4: Verifica** — Un agente diverso dall'autore rilegge la specifica con la tabella delle costanti accanto e conferma per iscritto, nel messaggio di revisione, che ogni riga della tabella è presente e non contraddetta. Ogni discrepanza si corregge nella specifica.
-- [ ] **Step 5: Commit** `docs: add Velario vault format v1 specification`
+- [ ] **Step 4: Caccia alle ambiguità.** Rileggi ogni sezione chiedendoti: due persone che leggono solo questo testo scriverebbero gli stessi byte? Controlla in particolare: i byte esatti di ogni AAD; cosa succede con nomi che terminano in più suffissi; l'ordine dei controlli in lettura (limiti, autenticazione, uso); i casi limite (file vuoto, lunghezza multipla di 65 536, nome di 255 byte, intestazione con 32 lucchetti); il comportamento con campi JSON duplicati (devono essere rifiutati) e con numeri non interi. Dove il testo lascia una scelta, scrivi la regola.
+- [ ] **Step 5: Correzioni.** Applica alla specifica le correzioni degli Step 1-4. Se una correzione cambia una costante di questo piano, fermati e chiedi a Edo: è una modifica del formato.
+- [ ] **Step 6: Seconda lettura.** Un agente diverso dall'autore delle correzioni rilegge la specifica con la tabella delle costanti accanto e conferma per iscritto che ogni riga è presente e non contraddetta, e che non trova ambiguità residue. Ogni rilievo si chiude nella specifica.
+- [ ] **Step 7:** Aggiorna `docs/DECISIONS.md` con ogni decisione nuova presa in questo task.
+- [ ] **Step 8: Commit** `docs: review and finalise vault format v1 specification`
 
 ### Task 3: Errori, segreti e sottochiavi
 
@@ -230,13 +237,13 @@ pub fn derive_subkeys(mk: &MasterKey, vault_id: &VaultId) -> SubKeys;
 - Produces: `pub fn padme(len: u64) -> u64`
 
 - [ ] **Step 1: Scrivi i test che falliscono:**
-  - `padme_examples`: gli otto esempi del Task 2, Step 3.
+  - `padme_examples`: gli otto esempi di `padme` del Task 2, Step 3.
   - proprietà `padme_never_shrinks`: per ogni `len`, `padme(len) >= len`.
   - proprietà `padme_overhead_bounded`: per ogni `len >= 2`, `(padme(len) - len) * 100 <= len * 12`.
   - proprietà `padme_idempotent`: `padme(padme(len)) == padme(len)`.
   - `padme_no_overflow`: `padme(u64::MAX)` non va in panico e restituisce `u64::MAX`.
 - [ ] **Step 2:** Run `cargo test -p velario-format padme` — Expected: FAIL.
-- [ ] **Step 3:** Implementa `padme` con lo pseudocodice del Task 2, usando somma saturante.
+- [ ] **Step 3:** Implementa `padme` con lo pseudocodice della sezione 12.4 della specifica, usando somma saturante.
 - [ ] **Step 4:** Run `cargo test -p velario-format padme` — Expected: PASS, 5 test.
 - [ ] **Step 5: Commit** `feat(format): add Padme length padding`
 

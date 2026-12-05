@@ -10,8 +10,12 @@ Leggi, in quest'ordine, prima di toccare qualsiasi cosa:
 
 1. `docs/superpowers/specs/2026-12-05-velario-design.md` — il documento di progetto approvato da Edo. Dice cosa deve fare Velario e perché.
 2. `docs/superpowers/plans/` — un piano per ogni tappa. Il piano dice quali file, quali firme, quali test. Lavora un task alla volta, nell'ordine scritto.
-3. `docs/format/velario-vault-format-v1.md` — la specifica del formato su disco (esiste dal Task 2 della tappa 1). È la fonte normativa per ogni byte scritto o letto.
-4. `docs/deps/crate-review.md` — le sole librerie che puoi usare, con versione esatta.
+3. `docs/format/velario-vault-format-v1.md` — la specifica del formato su disco (bozza; il Task 2 della tappa 1 la verifica e la chiude). È la fonte normativa per ogni byte scritto o letto.
+4. `docs/deps/crate-review.md` — le sole librerie che puoi usare, con versione esatta. Finché una riga non ha verdetto "approvata", quella libreria non si usa.
+5. `docs/DECISIONS.md` — tutte le decisioni prese, con chi le ha prese e perché, e le questioni ancora aperte. Ogni decisione nuova va aggiunta qui nello stesso cambiamento.
+6. `docs/ROADMAP.md` — le tappe, cosa produce ciascuna, da cosa dipende e come si chiude.
+
+Documenti di supporto: `docs/threat-model.it.md` (cosa promettere e cosa no all'utente), `docs/guide/guida-utente.it.md` (la guida integrata: è anche la descrizione di riferimento del comportamento visto dall'utente), `docs/testing/manual-test-checklist.md` (prove su hardware reale, da ampliare a ogni tappa), `docs/spikes/` (relazioni dei prototipi), `SECURITY.md`, `CONTRIBUTING.md`.
 
 Se due di questi documenti si contraddicono, fermati e segnalalo. Non scegliere da solo.
 
@@ -220,6 +224,12 @@ crates/velario-age/      file singolo cifrato in formato age                (tap
 tools/refimpl/           implementazione di riferimento in Python
 docs/format/             specifica del formato
 docs/deps/               verifica delle librerie
+docs/guide/              guida per l'utente (il "foglio di istruzioni")
+docs/testing/            lista delle prove manuali e loro risultati
+docs/spikes/             relazioni dei prototipi
+docs/ROADMAP.md          tabella di marcia
+docs/DECISIONS.md        registro delle decisioni e questioni aperte
+docs/threat-model.it.md  modello di minaccia in parole semplici
 docs/superpowers/specs/  documento di progetto
 docs/superpowers/plans/  piani di sviluppo, uno per tappa
 ```
@@ -311,13 +321,16 @@ Nel dubbio, fermati: un giorno perso costa meno di un errore nel formato.
 - I comandi della sezione Comandi passano, e lo hai verificato eseguendoli.
 - I test del task esistono, falliscono senza l'implementazione e passano con essa.
 - La seconda lettura è stata fatta e i suoi rilievi sono chiusi.
-- Documentazione e specifica riflettono il comportamento reale.
+- Documentazione e specifica riflettono il comportamento reale: specifica del formato, guida per l'utente, `docs/DECISIONS.md`, lista delle prove manuali e sezione "Stato del progetto" di questo file sono aggiornati dove il task li tocca.
 - Nessun segreto, file temporaneo o codice di prova è rimasto nel repository.
 
 ## Stato del progetto
 
-- Tappa 1 (formato e nucleo crittografico): piano in `docs/superpowers/plans/2026-12-05-velario-format.md`, non ancora iniziata.
-- Tappe successive: descritte nel documento di progetto, sezione "Distribuzione e fasi di sviluppo". Ognuna avrà il suo piano prima di iniziare.
+- **Fase attuale: documentazione.** Edo ha deciso (2026-12-05) che non si scrive codice finché i documenti non sono completi e il repository non è pronto. Non iniziare nessun task di codice senza il suo via esplicito.
+- Tappa 1 (formato e nucleo crittografico): piano in `docs/superpowers/plans/2026-12-05-velario-format.md`, approvazione ed esecuzione in attesa di Edo. La specifica del formato esiste in bozza.
+- Tappe successive: descritte in `docs/ROADMAP.md`. Ognuna avrà il suo piano, approvato da Edo, prima di iniziare.
+- Nessuna libreria è ancora stata verificata (`docs/deps/crate-review.md`).
+- Questioni aperte: tabella in fondo a `docs/DECISIONS.md`.
 - Le prove su hardware reale le esegue Edo a sviluppo concluso, con una lista di controllo prodotta insieme al codice.
 - Stato pubblico: anteprima, non ancora sottoposta a revisione indipendente. Non va presentata come sicura finché la revisione non è avvenuta.
 

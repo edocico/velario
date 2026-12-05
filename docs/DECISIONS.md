@@ -88,3 +88,5 @@ Ogni riga è una decisione presa, con chi l'ha presa e perché. Una decisione si
 | A5 | Revisione esterna: a pagamento o volontaria | Edo | Tappa 8 |
 | A6 | Quando rendere pubblico il repository | Edo | Al più tardi alla tappa 7 |
 | A7 | Su quali computer e servizi cloud Edo eseguirà le prove manuali | Edo | Tappa 8 |
+| A8 | Due nomi che differiscono solo per maiuscole (o per forma Unicode) nella stessa cartella: su Linux sono due file, su macOS il disco virtuale non può mostrarli entrambi. Va deciso come presentarli su Mac | Edo, su proposta nel piano | Tappa 3 |
+| A9 | Il documento di progetto dice "casseforti note" nell'elenco: va deciso dove l'app ricorda l'elenco delle casseforti e come si aggiunge una cassaforte esistente | Edo, su proposta nel piano | Tappa 2 |

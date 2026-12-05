@@ -22,6 +22,8 @@
 - Ogni errore di autenticazione restituisce `FormatError::AuthFailed` (o `WrongKey` per i lucchetti) senza restituire alcun dato decifrato.
 - Ogni dato letto prima dell'autenticazione è soggetto a limiti espliciti (tabella "Costanti del formato").
 - Versione del formato: `1`. Un valore diverso produce `FormatError::UnsupportedVersion`.
+- Nessun test dipende dall'orologio, dalla rete o dall'ordine di esecuzione.
+- Canale Rust: l'ultima versione stabile al momento del Task 1, scritta per esteso (`x.y.z`) in `rust-toolchain.toml` e annotata in `docs/deps/crate-review.md`.
 - Messaggi di commit in inglese, stile Conventional Commits.
 - Ogni modifica a `velario-format` è riletta da un agente diverso da quello che l'ha scritta, con la specifica davanti.
 
@@ -48,7 +50,7 @@ Questi valori sono decisioni, già riportate nella specifica in bozza. Il Task 2
 | Record lunghezza | 56 byte: nonce (24) + cifrato (16) + sigillo (16); chiave: chiave del file; AAD: `velario/v1/file-len`; in chiaro: lunghezza reale u64 little-endian, poi indicatori u64 little-endian |
 | Indicatori | bit 0 = eseguibile; gli altri bit devono essere 0 in scrittura e sono ignorati in lettura |
 | Inizio dei blocchi nel file | byte 132 |
-| Mascheramento | Padmé sulla lunghezza reale; il riempimento è fatto di byte zero cifrati come contenuto normale |
+| Mascheramento | Padmé sulla lunghezza reale, definito per lunghezze da 0 a 2^63 − 1 (oltre: errore); il riempimento è fatto di byte zero cifrati come contenuto normale |
 | Tipi di voce | file = 1 (`.v`), cartella = 2 (`.vd`), link = 3 (`.vs`), copia identificativo = 4 (`dirid.v`) |
 | Cifratura dei nomi | AES-256-SIV (RFC 5297) con chiave nomi; componenti associate, in ordine: identificativo cartella genitore (16 byte), un byte con il tipo |
 | Normalizzazione dei nomi | se i byte sono UTF-8 valido, forma NFC; altrimenti byte invariati |
@@ -64,7 +66,8 @@ Questi valori sono decisioni, già riportate nella specifica in bozza. Il Task 2
 | File intestazione | JSON UTF-8: `{"velario":1,"protected":"<base64url senza riempimento>","mac":"<base64url senza riempimento>"}` |
 | `mac` | HMAC-SHA-256(chiave intestazione, byte esatti decodificati da `protected`) |
 | Documento protetto | JSON: `format` (1), `vault_id`, `suite`, `chunk_size` (65536), `padding` (`padme` o `none`), `slots` |
-| Lucchetto | `id` (8 byte), `kind`, `label` (max 64 caratteri), `kdf`, `extra` (mappa stringa-stringa, max 16 voci), `nonce` (24), `wrapped` (48); binari in base64url senza riempimento |
+| Lucchetto | `id` (8 byte), `kind`, `label` (max 64 caratteri), `kdf`, `extra` (mappa stringa-stringa, max 16 voci, chiavi max 64 byte, valori max 2 048 byte), `nonce` (24), `wrapped` (48); binari in base64url senza riempimento, solo forma canonica |
+| Rigore del JSON | rifiutati: membri sconosciuti (tranne dentro `extra`), membri mancanti, nomi duplicati, numeri non interi o con esponente, BOM, byte dopo l'oggetto; `extra` è obbligatorio e può essere vuoto |
 | Tipi di lucchetto (`kind`) | `password`, `recovery-words`, `recovery-shares`, `emergency-password`, `password-fido2`, `quick-unlock` |
 | `kdf` | `{"alg":"argon2id","m_kib":…,"t":…,"p":…,"salt":…}` oppure `{"alg":"hkdf-sha256","salt":…}` oppure `{"alg":"none"}`; `salt` 16 byte |
 | Cifratura della chiave principale nel lucchetto | XChaCha20-Poly1305 con la chiave del lucchetto; AAD: `velario/v1/slot` + `vault_id` (16) + `id` (8) |
@@ -76,7 +79,7 @@ Questi valori sono decisioni, già riportate nella specifica in bozza. Il Task 2
 | Argon2id profilo telefono | `m_kib` 262 144, `t` 4, `p` 4 |
 | Limiti Argon2id accettati | `m_kib` da 65 536 a 4 194 304; `t` da 3 a 64; `p` da 1 a 16 |
 | Limiti dell'intestazione | file al massimo 1 048 576 byte; da 1 a 32 lucchetti |
-| Altri limiti | `extra`: chiavi e valori al massimo 1 024 byte; nome codificato su disco al massimo 255 caratteri; contenuto di un file `name` al massimo 512 byte; identificativi dei lucchetti unici nell'intestazione |
+| Altri limiti | record da 44 a 4 140 byte; nome codificato su disco al massimo 255 caratteri; contenuto di un file `name` al massimo 512 byte; identificativi dei lucchetti unici nell'intestazione |
 | File temporanei | suffisso `.vtmp`, ignorati in lettura |
 
 ## Review Focus
@@ -127,6 +130,8 @@ crates/velario-format/
 tools/refimpl/velario_ref.py       implementazione di riferimento
 tools/refimpl/gen_vectors.py       genera testdata/v1/vectors.json
 tools/refimpl/requirements.txt
+tools/refimpl/NOTES.md             ambiguità incontrate scrivendo il riferimento
+.gitattributes                     fine riga LF per la lista BIP-39
 ```
 
 ---
@@ -143,13 +148,13 @@ tools/refimpl/requirements.txt
 
 - [ ] **Step 1:** Crea il workspace con il crate `velario-format` (licenza `MIT OR Apache-2.0`, `#![forbid(unsafe_code)]`, un test `smoke` che verifica `2 + 2 == 4`).
 - [ ] **Step 2:** Leggi `AGENTS.md`, `docs/superpowers/specs/2026-12-05-velario-design.md`, `docs/format/velario-vault-format-v1.md`, `docs/ROADMAP.md` e `docs/DECISIONS.md`, già presenti nel repository.
-- [ ] **Step 3:** Per ogni riga della tabella "Tappa 1" e "Riferimento Python" di `docs/deps/crate-review.md` compila tutte le colonne seguendo la sezione "Come si verifica una libreria" dello stesso file: versione corrente su crates.io, data dell'ultimo rilascio, manutenzione, revisioni di sicurezza indipendenti (con link), avvisi RustSec, uso di `unsafe`, dipendenze transitive, licenza, verdetto (approvata, sostituita da, rifiutata). Aggiorna la riga "Stato attuale" in cima al file. Criterio di rifiuto: avviso RustSec aperto senza correzione, oppure nessun rilascio da oltre 24 mesi. Per una primitiva crittografica rifiutata, sostituisci con `aws-lc-rs` e annotalo.
+- [ ] **Step 3:** Per ogni riga della tabella "Tappa 1" e "Riferimento Python" di `docs/deps/crate-review.md` compila tutte le colonne seguendo la sezione "Come si verifica una libreria" dello stesso file: versione corrente su crates.io, data dell'ultimo rilascio, manutenzione, revisioni di sicurezza indipendenti (con link), avvisi RustSec, uso di `unsafe`, dipendenze transitive, licenza, verdetto (approvata, sostituita da, rifiutata). Aggiorna la riga "Stato attuale" in cima al file. Applica i criteri di rifiuto scritti in quel file. Se una primitiva crittografica risulta rifiutata, fermati e chiedi a Edo presentando le alternative trovate: non sostituirla di tua iniziativa.
 - [ ] **Step 4:** Aggiungi le dipendenze approvate a `Cargo.toml` con versione esatta (`=x.y.z`) e committa `Cargo.lock`.
 - [ ] **Step 5:** Configura `deny.toml`: licenze ammesse MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, Zlib; avvisi di sicurezza come errore; sorgenti solo crates.io.
 - [ ] **Step 6:** Scrivi `ci.yml` con i job: `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; `cargo test --workspace`; `cargo deny check`; `cargo audit`.
 - [ ] **Step 7: Verifica**
 
-Run: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace && cargo deny check`
+Run: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace && cargo deny check && cargo audit`
 Expected: tutti i comandi terminano con codice 0; `test smoke ... ok`.
 
 - [ ] **Step 8: Commit** `chore: scaffold workspace, CI and dependency review`
@@ -203,6 +208,12 @@ impl<const N: usize> Secret<N> {
     pub fn random(rng: &mut impl CryptoRngCore) -> Self;
     pub fn expose(&self) -> &[u8; N];
 }
+/// Segreto di lunghezza variabile (password). Azzerato alla distruzione, senza Clone né Debug del contenuto.
+pub struct Password(/* privato */);
+impl Password {
+    pub fn new(text: String) -> Self;          // prende possesso e azzera alla distruzione
+    pub fn expose(&self) -> &str;
+}
 pub type MasterKey = Secret<32>;
 pub type Kek = Secret<32>;
 pub type FileKey = Secret<32>;
@@ -223,9 +234,10 @@ pub fn derive_subkeys(mk: &MasterKey, vault_id: &VaultId) -> SubKeys;
   - `subkeys_are_distinct`: le cinque sottochiavi derivate da una chiave principale di 32 byte `0x01` e `vault_id` di 16 byte `0x02` sono tutte diverse tra loro.
   - `subkeys_depend_on_vault_id`: cambiando un bit di `vault_id` cambiano tutte e cinque.
   - `secret_debug_hides_content`: `format!("{:?}", Secret::<32>::from_bytes([0xAB; 32]))` non contiene `ab` né `AB` né `171`.
-- [ ] **Step 2:** Run `cargo test -p velario-format keys secret` — Expected: FAIL, simboli non definiti.
-- [ ] **Step 3:** Implementa i tre moduli. `Secret` si azzera in `Drop` tramite `zeroize`, non implementa `Clone`/`Copy`, e `Debug` stampa `Secret<N>(…)`.
-- [ ] **Step 4:** Run `cargo test -p velario-format keys secret` — Expected: PASS, 4 test.
+  - `password_debug_hides_content`: `format!("{:?}", Password::new("girasole".into()))` non contiene `girasole`.
+- [ ] **Step 2:** Run `cargo test -p velario-format -- keys secret` — Expected: FAIL, simboli non definiti.
+- [ ] **Step 3:** Implementa i tre moduli. `Secret` e `Password` si azzerano in `Drop` tramite `zeroize`, non implementano `Clone`/`Copy`, e `Debug` stampa solo il nome del tipo.
+- [ ] **Step 4:** Run `cargo test -p velario-format -- keys secret` — Expected: PASS, 5 test.
 - [ ] **Step 5: Commit** `feat(format): add error type, secret wrapper and subkey derivation`
 
 ### Task 4: Padmé
@@ -234,16 +246,18 @@ pub fn derive_subkeys(mk: &MasterKey, vault_id: &VaultId) -> SubKeys;
 - Create: `crates/velario-format/src/padme.rs`
 
 **Interfaces:**
-- Produces: `pub fn padme(len: u64) -> u64`
+- Produces: `pub fn padme(len: u64) -> Result<u64, FormatError>` — `LimitExceeded` se `len > 2^63 − 1`.
+
+`pub const MAX_FILE_LEN: u64 = (1 << 63) - 1;` nello stesso modulo.
 
 - [ ] **Step 1: Scrivi i test che falliscono:**
   - `padme_examples`: gli otto esempi di `padme` del Task 2, Step 3.
-  - proprietà `padme_never_shrinks`: per ogni `len`, `padme(len) >= len`.
-  - proprietà `padme_overhead_bounded`: per ogni `len >= 2`, `(padme(len) - len) * 100 <= len * 12`.
-  - proprietà `padme_idempotent`: `padme(padme(len)) == padme(len)`.
-  - `padme_no_overflow`: `padme(u64::MAX)` non va in panico e restituisce `u64::MAX`.
+  - proprietà `padme_never_shrinks`: per ogni `len <= MAX_FILE_LEN`, `padme(len)? >= len`.
+  - proprietà `padme_overhead_bounded`: per ogni `2 <= len <= MAX_FILE_LEN`, calcolando in `u128`, `(padme(len)? - len) * 100 <= len * 12`.
+  - proprietà `padme_idempotent`: per ogni `len <= 2^62`, `padme(padme(len)?)? == padme(len)?`.
+  - `padme_domain`: `padme(MAX_FILE_LEN) == Ok(1 << 63)`; `padme(1 << 63)` e `padme(u64::MAX)` restituiscono `LimitExceeded` senza panico.
 - [ ] **Step 2:** Run `cargo test -p velario-format padme` — Expected: FAIL.
-- [ ] **Step 3:** Implementa `padme` con lo pseudocodice della sezione 12.4 della specifica, usando somma saturante.
+- [ ] **Step 3:** Implementa `padme` con lo pseudocodice della sezione 12.4 della specifica. Il controllo del dominio viene prima del calcolo; nel dominio la somma non può traboccare.
 - [ ] **Step 4:** Run `cargo test -p velario-format padme` — Expected: PASS, 5 test.
 - [ ] **Step 5: Commit** `feat(format): add Padme length padding`
 
@@ -263,21 +277,21 @@ impl Argon2Params {
     pub const MOBILE: Self;  // 262_144, 4, 4
     pub fn validate(&self) -> Result<(), FormatError>;
 }
-pub fn password_kek(password: &str, salt: &[u8; 16], params: &Argon2Params) -> Result<Kek, FormatError>;
+pub fn password_kek(password: &Password, salt: &[u8; 16], params: &Argon2Params) -> Result<Kek, FormatError>;
 pub fn recovery_kek(entropy: &Secret<32>, salt: &[u8; 16]) -> Kek;
-pub fn password_fido2_kek(password: &str, salt: &[u8; 16], params: &Argon2Params,
+pub fn password_fido2_kek(password: &Password, salt: &[u8; 16], params: &Argon2Params,
                           hmac_secret: &Secret<32>) -> Result<Kek, FormatError>;
 ```
 
 - [ ] **Step 1: Scrivi i test che falliscono:**
   - `argon2id_rfc9106_vector`: il vettore Argon2id della sezione 5.3 della RFC 9106 (password 32 byte `0x01`, salt 16 byte `0x02`, secret 8 byte `0x03`, dati associati 12 byte `0x04`, m=32 KiB, t=3, p=4, uscita 32 byte) dà `0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659`. Il test usa la libreria direttamente, per provare che la libreria scelta è conforme.
   - `params_limits`: `validate` accetta `DEFAULT`, `MOBILE`, `{65_536,3,1}`, `{4_194_304,64,16}`; rifiuta con `LimitExceeded` `{65_535,3,1}`, `{4_194_305,3,1}`, `{65_536,2,1}`, `{65_536,65,1}`, `{65_536,3,0}`, `{65_536,3,17}`.
-  - `password_kek_rejects_bad_params_before_work`: con `{u32::MAX,3,4}` restituisce `LimitExceeded` in meno di 100 ms.
+  - `password_kek_rejects_bad_params_before_work`: con `{u32::MAX,3,4}` restituisce `LimitExceeded` (se la validazione non venisse prima, la libreria tenterebbe di allocare 4 TiB e il test fallirebbe con un altro errore o per esaurimento di memoria).
   - `password_unicode_forms_agree` (Review Focus 3): con parametri `{65_536,3,1}`, la password `"perché"` scritta con `é` precomposta (U+00E9) e con `e` + accento combinante (U+0065 U+0301) dà la stessa chiave.
   - `recovery_kek_depends_on_salt`: due sali diversi danno chiavi diverse.
   - `fido2_kek_depends_on_both`: cambiare la password oppure `hmac_secret` cambia la chiave.
 - [ ] **Step 2:** Run `cargo test -p velario-format kdf` — Expected: FAIL.
-- [ ] **Step 3:** Implementa il modulo. `password_kek` chiama `validate` prima di tutto, poi normalizza la password in NFC.
+- [ ] **Step 3:** Implementa il modulo. `password_kek` chiama `validate` prima di tutto, poi normalizza la password in NFC dentro un buffer che viene azzerato.
 - [ ] **Step 4:** Run `cargo test -p velario-format kdf` — Expected: PASS, 6 test.
 - [ ] **Step 5: Commit** `feat(format): add key-encryption-key derivation`
 
@@ -341,12 +355,19 @@ pub fn encode_header(header: &VaultHeader, subkeys: &SubKeys) -> Result<Vec<u8>,
   - `rejects_oversized_file` (Review Focus 5): ingresso di 1 048 577 byte: `LimitExceeded`, senza interpretare il JSON.
   - `rejects_too_many_slots` (Review Focus 5): 33 lucchetti: `LimitExceeded`; zero lucchetti: `Malformed`.
   - `rejects_argon_out_of_range` (Review Focus 5): `m_kib` 8 388 608: `LimitExceeded`.
-  - `rejects_bad_lengths`: `nonce` di 23 byte, `wrapped` di 47 byte, `salt` di 15 byte, `id` di 7 byte, `label` di 65 caratteri, `extra` con 17 voci: ognuno `Malformed` o `LimitExceeded`.
-  - `ignores_unknown_fields_but_authenticates_them`: un campo sconosciuto nel documento protetto non impedisce la lettura ed è coperto dal `mac`.
+  - `rejects_bad_lengths`: `nonce` di 23 byte, `wrapped` di 47 byte, `salt` di 15 byte, `id` di 7 byte, `label` di 65 caratteri, `extra` con 17 voci, chiave di `extra` di 65 byte, valore di `extra` di 2 049 byte: ognuno `Malformed` o `LimitExceeded`.
+  - `rejects_unknown_fields`: un membro sconosciuto nel documento esterno, nel documento protetto, in un lucchetto o in `kdf`: `Malformed`.
+  - `rejects_missing_fields`: togliendo a turno ciascun membro obbligatorio (compreso `extra`): `Malformed`.
+  - `rejects_duplicate_keys`: `{"velario":1,"velario":1,…}` e un `kind` ripetuto in un lucchetto: `Malformed`.
+  - `rejects_non_integer_numbers`: `"format":1.0`, `"format":1e0`, `"t":3.0`, `"m_kib":-1`: `Malformed`.
+  - `rejects_bom_and_trailing_bytes`: BOM iniziale, oppure `}` seguito da `x`: `Malformed`; spazi e a capo prima e dopo sono accettati.
+  - `rejects_noncanonical_base64`: `mac` con i bit finali non a zero, con `=` di riempimento, con `+` o `/`: `Malformed`.
+  - `preserves_unknown_extra_keys`: una chiave sconosciuta dentro `extra` sopravvive a lettura e riscrittura.
+  - `rejects_duplicate_slot_ids`: due lucchetti con lo stesso `id`: `Malformed`.
   - `garbage_never_panics`: `parse_header` su `b""`, `b"{"`, `b"null"`, 1 000 byte casuali restituisce `Err`.
 - [ ] **Step 2:** Run `cargo test -p velario-format header` — Expected: FAIL.
-- [ ] **Step 3:** Implementa il modulo. `parse_header` controlla la dimensione prima di chiamare il parser JSON. `encode_header` rifiuta intestazioni che `parse_header` rifiuterebbe.
-- [ ] **Step 4:** Run `cargo test -p velario-format header` — Expected: PASS, 12 test.
+- [ ] **Step 3:** Implementa il modulo. `parse_header` controlla la dimensione prima di chiamare il parser JSON. Il rigore del JSON (duplicati, numeri, membri sconosciuti) va ottenuto esplicitamente: i parser comuni accettano i duplicati tenendo l'ultimo valore, quindi serve un visitatore o un controllo dedicato. `encode_header` rifiuta intestazioni che `parse_header` rifiuterebbe.
+- [ ] **Step 4:** Run `cargo test -p velario-format header` — Expected: PASS, 19 test.
 - [ ] **Step 5: Commit** `feat(format): add vault header encoding and authentication`
 
 ### Task 8: Formato dei file
@@ -420,7 +441,7 @@ pub fn long_dir_name(encoded: &str) -> String; // 52 caratteri base32 + ".vl"
 `encrypt_name` normalizza da sé e restituisce il nome codificato con estensione. `decrypt_name` ricava il tipo dall'estensione e lo autentica.
 
 - [ ] **Step 1: Scrivi i test che falliscono:**
-  - `aes_siv_rfc5297_a1`: il vettore A.1 della RFC 5297 (chiave `fffefdfc…f0f0f1…ff`, AD `101112…27`, testo `112233…ee`) dà `85632d07c6e8f37f950acd320a2ecc9340c02b9690c4dc04daef7f6afe5c`. Verifica la conformità della libreria; usa la variante a 256 bit di chiave totale solo per questo test.
+  - `aes_siv_rfc5297_a1`: il vettore A.1 della RFC 5297 (chiave `fffefdfc…f0f0f1…ff`, AD `101112…27`, testo `112233…ee`) dà `85632d07c6e8f37f950acd320a2ecc9340c02b9690c4dc04daef7f6afe5c`. Verifica la conformità della libreria; usa la variante a 256 bit di chiave totale solo per questo test. La variante usata dal formato (chiave da 64 byte, due componenti associate) è coperta dai vettori del Task 12.
   - `name_roundtrip`: `relazione finale.docx` come file sotto la radice torna uguale con tipo `File`.
   - `output_alphabet`: il nome codificato contiene solo `a-z`, `2-7` e un'estensione tra `.v`, `.vd`, `.vs`.
   - `deterministic_within_dir`: stesso nome, stessa cartella, stesso tipo: stessa uscita.
@@ -432,10 +453,11 @@ pub fn long_dir_name(encoded: &str) -> String; // 52 caratteri base32 + ".vl"
   - `invalid_names`: vuoto, `.`, `..`, con `/`, con byte zero, di 256 byte: `InvalidName`.
   - `max_name_ok`: un nome di 255 byte si cifra, `is_long` è vero, `long_dir_name` restituisce 55 caratteri che terminano in `.vl`.
   - `short_name_not_long`: un nome di 20 byte dà `is_long == false`.
-  - `decrypt_garbage`: stringhe vuote, senza estensione, con caratteri fuori alfabeto, in maiuscolo: `Malformed`.
+  - `decrypt_garbage`: stringhe vuote, senza estensione, con caratteri fuori alfabeto, in maiuscolo, con bit finali non a zero, che decodificano in meno di 17 byte: `Malformed`.
+  - `rejects_decrypted_invalid_name`: un testo cifrato costruito nel test (chiamando la primitiva SIV direttamente) il cui contenuto è `a/b`, oppure `..`, oppure una stringa UTF-8 non in NFC: `decrypt_name` restituisce `Malformed`.
 - [ ] **Step 2:** Run `cargo test -p velario-format name` — Expected: FAIL.
 - [ ] **Step 3:** Implementa il modulo secondo la tabella.
-- [ ] **Step 4:** Run `cargo test -p velario-format name` — Expected: PASS, 13 test.
+- [ ] **Step 4:** Run `cargo test -p velario-format name` — Expected: PASS, 14 test.
 - [ ] **Step 5: Commit** `feat(format): add name encryption and encoding`
 
 ### Task 10: Cartelle e record
@@ -464,6 +486,7 @@ pub fn open_record(kind: RecordKind, parent: &DirId, encoded_name: &str, bytes: 
   - `hmac_rfc4231_case2`: HMAC-SHA-256 con chiave `Jefe` e dato `what do ya want for nothing?` dà `5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843`.
   - `record_roundtrip`: un puntatore con contenuto di 16 byte torna uguale.
   - `record_bad_magic`: `Malformed`.
+  - `record_too_short`: 43 byte: `Malformed`, prima di decifrare.
   - `record_bound_to_kind`: sigillato come `DirPointer`, aperto come `Symlink`: `AuthFailed`.
   - `record_bound_to_parent`: aperto con un altro genitore: `AuthFailed`.
   - `record_bound_to_name`: aperto con un altro nome codificato: `AuthFailed`.
@@ -471,13 +494,13 @@ pub fn open_record(kind: RecordKind, parent: &DirId, encoded_name: &str, bytes: 
   - `symlink_target_bytes_preserved`: una destinazione con byte non UTF-8 torna identica.
 - [ ] **Step 2:** Run `cargo test -p velario-format dir` — Expected: FAIL.
 - [ ] **Step 3:** Implementa il modulo secondo la tabella.
-- [ ] **Step 4:** Run `cargo test -p velario-format dir` — Expected: PASS, 10 test.
+- [ ] **Step 4:** Run `cargo test -p velario-format dir` — Expected: PASS, 11 test.
 - [ ] **Step 5: Commit** `feat(format): add directory paths and authenticated records`
 
 ### Task 11: Parole di recupero
 
 **Files:**
-- Create: `crates/velario-format/src/recovery.rs`, `crates/velario-format/src/bip39_english.txt` (lista ufficiale, 2 048 parole)
+- Create: `crates/velario-format/src/recovery.rs`, `crates/velario-format/src/bip39_english.txt` (lista ufficiale, 2 048 parole, fine riga LF), `.gitattributes` con la riga `crates/velario-format/src/bip39_english.txt text eol=lf`
 
 **Interfaces:**
 - Consumes: `Secret<32>`, `FormatError`.
@@ -497,33 +520,48 @@ La lista è inclusa nel crate; se nel Task 1 è stata approvata una libreria BIP
   - `bip39_vector_7f`: entropia di 32 byte `0x7f` dà `legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth useful legal winner thank year wave sausage worth title`.
   - proprietà `words_roundtrip`: per ogni entropia, `words_to_entropy(entropy_to_words(e)) == e`.
   - `wrong_count`: 23 o 25 parole: `Malformed`.
-  - `unknown_word`: una parola fuori lista in posizione 5: `InvalidWord { index: 5 }`.
-  - `bad_checksum`: ultima parola sostituita con un'altra valida: `BadChecksum`.
+  - `unknown_word`: una parola fuori lista come sesta parola: `InvalidWord { index: 5 }` (l'indice parte da 0).
+  - `bad_checksum`: 24 volte `abandon` (la ventiquattresima corretta sarebbe `art`): `BadChecksum`.
   - `tolerates_case_and_spaces`: parole in maiuscolo o con spazi attorno sono accettate.
 - [ ] **Step 2:** Run `cargo test -p velario-format recovery` — Expected: FAIL.
 - [ ] **Step 3:** Implementa il modulo.
 - [ ] **Step 4:** Run `cargo test -p velario-format recovery` — Expected: PASS, 9 test.
 - [ ] **Step 5: Commit** `feat(format): add BIP-39 recovery words`
 
-### Task 12: Implementazione di riferimento e vettori di prova
+### Task 12a: Implementazione di riferimento e vettori di prova
 
-Questo task è assegnato a un agente che **non ha visto il codice Rust** e riceve solo `docs/format/velario-vault-format-v1.md`.
+Questo task è assegnato a un agente che **non ha visto il codice Rust** e riceve solo `docs/format/velario-vault-format-v1.md` e questo task. Non deve aprire `crates/`.
 
 **Files:**
-- Create: `tools/refimpl/velario_ref.py`, `tools/refimpl/gen_vectors.py`, `tools/refimpl/requirements.txt`, `crates/velario-format/testdata/v1/vectors.json`, `crates/velario-format/tests/vectors.rs`
-- Modify: `.github/workflows/ci.yml`
+- Create: `tools/refimpl/velario_ref.py`, `tools/refimpl/gen_vectors.py`, `tools/refimpl/requirements.txt`, `crates/velario-format/testdata/v1/vectors.json`
 
 **Interfaces:**
-- Consumes: tutte le funzioni pubbliche dei Task 3-11.
-- Produces: `vectors.json`, un oggetto con le chiavi `subkeys`, `padme`, `password_kek`, `recovery_kek`, `fido2_kek`, `slot`, `header`, `key_record`, `len_record`, `chunk`, `name`, `storage_path`, `record`, `words`. Ogni voce è una lista di casi con ingressi e uscita attesa in esadecimale; i casi con casualità includono il nonce usato.
+- Consumes: la specifica del formato.
+- Produces: `vectors.json`, un oggetto con le chiavi `subkeys`, `padme`, `password_kek`, `recovery_kek`, `fido2_kek`, `slot`, `header`, `key_record`, `len_record`, `chunk`, `name`, `storage_path`, `record`, `words`. Ogni voce è una lista di casi; ogni caso è un oggetto con `inputs` (campi con il nome usato nella specifica, binari in esadecimale), `nonce` dove serve casualità, e `output` in esadecimale. Per `header` ogni caso contiene `master_key`, il file intestazione completo come stringa, e i campi attesi dopo la lettura.
+- Comando unico: `python3 tools/refimpl/gen_vectors.py --out crates/velario-format/testdata/v1/vectors.json` scrive il file; `python3 tools/refimpl/gen_vectors.py --check crates/velario-format/testdata/v1/vectors.json` termina con codice 0 se il file è identico a quello che genererebbe.
 
-- [ ] **Step 1:** Scrivi `velario_ref.py` dalla sola specifica, con `pycryptodome` (XChaCha20-Poly1305, AES-SIV, HKDF, HMAC, SHA-256) e `argon2-cffi`. Una funzione per ogni operazione del formato.
-- [ ] **Step 2:** Scrivi `gen_vectors.py`: almeno 5 casi per chiave, con chiavi e nonce fissi scritti nel file. Per `password_kek` usa parametri `{65_536, 3, 1}` per tenere i test rapidi. Includi tra i casi: nome non UTF-8, nome in NFD, file vuoto, blocco da 65 536 byte, intestazione con tutti e sei i tipi di lucchetto.
-- [ ] **Step 3:** Run `python3 tools/refimpl/gen_vectors.py > crates/velario-format/testdata/v1/vectors.json` — Expected: file JSON valido con le 14 chiavi.
-- [ ] **Step 4:** Scrivi `tests/vectors.rs`: un test per chiave, che per ogni caso chiama la funzione Rust con un generatore che restituisce il nonce del caso e confronta l'uscita byte per byte. Per i casi di decifratura, decifra l'uscita del riferimento e confronta con l'ingresso.
-- [ ] **Step 5:** Run `cargo test -p velario-format --test vectors` — Expected: PASS, 14 test. Se un test fallisce, la discrepanza si risolve leggendo la specifica: si corregge la parte che non la rispetta, oppure la specifica se è ambigua. Ogni correzione della specifica è annotata nel commit.
-- [ ] **Step 6:** Aggiungi a `ci.yml` un job che rigenera i vettori e fallisce se il file cambia (`git diff --exit-code`).
-- [ ] **Step 7: Commit** `test(format): add independent reference implementation and test vectors`
+- [ ] **Step 1:** Scrivi `velario_ref.py` dalla sola specifica, con `pycryptodome` (XChaCha20-Poly1305, AES-SIV, HKDF, HMAC, SHA-256) e `argon2-cffi`, nelle versioni approvate in `docs/deps/crate-review.md`. Una funzione per ogni operazione del formato.
+- [ ] **Step 2:** Scrivi `gen_vectors.py`: almeno 5 casi per chiave, con chiavi e nonce fissi scritti nel file. Per `password_kek` usa parametri `{65_536, 3, 1}` per tenere i test rapidi. Includi tra i casi: nome non UTF-8, nome in forma decomposta, nome di 255 byte, file vuoto, blocco da 65 536 byte, blocco da 1 byte, intestazione con tutti e sei i tipi di lucchetto, intestazione con 32 lucchetti.
+- [ ] **Step 3:** Run il comando con `--out`, poi con `--check` — Expected: file JSON valido con le 14 chiavi; `--check` termina con codice 0.
+- [ ] **Step 4:** Annota in un file `tools/refimpl/NOTES.md` ogni punto in cui la specifica ti ha costretto a una scelta non scritta. Ogni voce è un'ambiguità da chiudere nella specifica prima del Task 12b.
+- [ ] **Step 5: Commit** `test(format): add independent Python reference implementation and vectors`
+
+### Task 12b: Confronto del crate con i vettori
+
+Assegnato a un agente diverso da quello del Task 12a.
+
+**Files:**
+- Create: `crates/velario-format/tests/vectors.rs`
+- Modify: `.github/workflows/ci.yml`, `docs/format/velario-vault-format-v1.md` (solo per chiudere le ambiguità annotate in `tools/refimpl/NOTES.md`)
+
+**Interfaces:**
+- Consumes: tutte le funzioni pubbliche dei Task 3-11; `vectors.json` del Task 12a.
+
+- [ ] **Step 1:** Per ogni voce di `tools/refimpl/NOTES.md` aggiungi alla specifica la regola mancante. Se la regola cambia una costante o un comportamento già implementato, fermati e chiedi a Edo.
+- [ ] **Step 2:** Scrivi `tests/vectors.rs`: un test per chiave. Per ogni caso chiama la funzione Rust con un generatore che restituisce il nonce del caso e confronta l'uscita byte per byte; per i casi di decifratura, decifra l'uscita del riferimento e confronta con l'ingresso. Eccezione: i casi `header` non si confrontano byte per byte (la serializzazione JSON non è canonica): il test legge l'intestazione prodotta dal riferimento con `parse_header`, la autentica con `verify` usando la `master_key` del caso e confronta i campi; poi codifica con `encode_header`, rilegge e verifica di nuovo.
+- [ ] **Step 3:** Run `cargo test -p velario-format --test vectors` — Expected: PASS, 14 test. Se un test fallisce, la discrepanza si risolve leggendo la specifica: si corregge la parte che non la rispetta, oppure la specifica se è ambigua. Ogni correzione della specifica è annotata nel commit e in `docs/DECISIONS.md`.
+- [ ] **Step 4:** Aggiungi a `ci.yml` un job che esegue `gen_vectors.py --check`.
+- [ ] **Step 5: Commit** `test(format): check the crate against the reference vectors`
 
 ### Task 13: Test di manomissione e di proprietà
 
@@ -533,11 +571,11 @@ Questo task è assegnato a un agente che **non ha visto il codice Rust** e ricev
 **Interfaces:**
 - Consumes: tutte le funzioni pubbliche.
 
-- [ ] **Step 1: Scrivi `tamper.rs`:** per ciascuno di questi oggetti, costruiscine uno valido, poi per **ogni bit** invertilo e verifica che l'apertura restituisca `Err`: record chiave (76 byte), record lunghezza (56 byte), blocco di 1 000 byte, record puntatore, nome codificato (qui si sostituisce ogni carattere con ogni altro carattere dell'alfabeto), lucchetto (`nonce` e `wrapped`), intestazione (`protected` e `mac`, verificata con `verify`). Un test per oggetto: 7 test.
+- [ ] **Step 1: Scrivi `tamper.rs`:** per ciascuno di questi oggetti, costruiscine uno valido, poi per **ogni bit** invertilo e verifica che l'apertura restituisca `Err`: record chiave (76 byte), record lunghezza (56 byte), blocco di 1 000 byte, record puntatore, nome codificato (qui si sostituisce ogni carattere con ogni altro carattere dell'alfabeto), lucchetto (`nonce` e `wrapped`), intestazione (ogni bit dei byte decodificati di `protected` e di `mac`, ricodificati in base64url canonico, verificata con `parse_header` seguito da `verify`: almeno uno dei due deve fallire). Un test per oggetto: 7 test.
 - [ ] **Step 2: Scrivi `props.rs`** con proptest:
   - `chunk_roundtrip_any`: contenuto casuale da 1 a 65 536 byte, indice casuale.
-  - `name_roundtrip_any`: nome valido casuale da 1 a 255 byte (anche non UTF-8), genitore e tipo casuali; si confronta con `normalize_name` dell'ingresso.
-  - `record_roundtrip_any`: contenuto da 0 a 4 096 byte.
+  - `name_roundtrip_any`: byte casuali da 1 a 255 (anche non UTF-8), senza `/` né zero, genitore e tipo casuali. Se `normalize_name` dell'ingresso supera 255 byte ci si aspetta `InvalidName`; altrimenti il risultato decifrato è uguale a `normalize_name` dell'ingresso.
+  - `record_roundtrip_any`: contenuto da 0 a 4 096 byte (i vincoli di dimensione per tipo si applicano nello strato superiore, non in `seal_record`/`open_record`).
   - `header_roundtrip_any`: da 1 a 32 lucchetti casuali validi.
   - `truncated_inputs_error`: qualsiasi prefisso proprio di un blocco, record o intestazione validi restituisce `Err`, mai panico.
 - [ ] **Step 3:** Run `cargo test -p velario-format --test tamper --test props` — Expected: PASS, 12 test. Ogni fallimento è un difetto del crate, da correggere nel modulo responsabile con un test mirato aggiunto al suo task.
@@ -552,7 +590,7 @@ Questo task è assegnato a un agente che **non ha visto il codice Rust** e ricev
 **Interfaces:**
 - Consumes: `parse_header`, `open_key_record`, `open_len_record`, `open_chunk`, `decrypt_name`, `open_record`.
 
-- [ ] **Step 1:** Crea i sei bersagli. Ognuno passa i byte del fuzzer alla funzione corrispondente con chiavi fisse e verifica due cose: nessun panico; se il risultato è `Ok`, i byte non possono provenire dal fuzzer, quindi il bersaglio va in panico con il messaggio `forgery`. Il bersaglio `header` chiama anche `verify`.
+- [ ] **Step 1:** Crea i sei bersagli. Ognuno passa i byte del fuzzer alla funzione corrispondente con chiavi fisse e verifica due cose: nessun panico; se il risultato è `Ok`, i byte non possono provenire dal fuzzer, quindi il bersaglio va in panico con il messaggio `forgery`. Il bersaglio `header` chiama anche `verify`, ed è `verify` che non deve mai riuscire. Il corpus iniziale non deve contenere dati validi cifrati con le chiavi fisse dei bersagli, altrimenti `forgery` scatterebbe a torto.
 - [ ] **Step 2:** Run `cargo +nightly fuzz run header -- -max_total_time=60` e lo stesso per gli altri cinque — Expected: nessun crash, nessun `forgery`.
 - [ ] **Step 3:** Aggiungi a `ci.yml` un job che esegue ogni bersaglio per 60 secondi a ogni proposta di modifica, e un job settimanale da 30 minuti per bersaglio.
 - [ ] **Step 4:** Aggiorna `README.md` con: scopo del crate, come eseguire test, vettori e fuzzing, e l'avviso "anteprima non ancora sottoposta a revisione indipendente".
@@ -563,10 +601,10 @@ Questo task è assegnato a un agente che **non ha visto il codice Rust** e ricev
 ## Criterio di chiusura della tappa
 
 - `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace`, `cargo deny check`, `cargo audit` passano.
-- I 14 test dei vettori passano contro il riferimento Python.
+- I 14 test dei vettori passano contro il riferimento Python, e `tools/refimpl/NOTES.md` non ha voci aperte.
 - I sei bersagli di fuzzing girano 30 minuti ciascuno senza crash.
 - La specifica e il codice sono stati riletti da un agente che non li ha scritti, senza rilievi aperti.
 
 ## Valori da ricontrollare alla fonte durante l'esecuzione
 
-I vettori ufficiali citati nei Task 3, 5, 6, 9, 10 e 11 e l'impronta della lista BIP-39 sono riportati a memoria. Chi esegue il task li confronta con il documento originale (RFC 5869, RFC 9106, draft-irtf-cfrg-xchacha, RFC 5297, RFC 4231, repository BIP-39) prima di scrivere il test. Se un valore qui differisce dalla fonte, vale la fonte e lo si annota nel commit.
+I vettori ufficiali citati nei Task 3, 5, 6, 9, 10 e 11 e l'impronta della lista BIP-39 sono stati confrontati con le fonti da un revisore il 2026-12-05 e risultano corretti (le cinque RFC tramite uno strumento che riassume la pagina, la lista BIP-39 scaricata e ricalcolata). Chi esegue il task li confronta comunque con il documento originale (RFC 5869, RFC 9106, draft-irtf-cfrg-xchacha, RFC 5297, RFC 4231, repository BIP-39) prima di scrivere il test. Se un valore qui differisce dalla fonte, vale la fonte e lo si annota nel commit.

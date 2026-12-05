@@ -2,6 +2,8 @@
 
 Dec 5, 2026 · Edo
 
+> **Copia di riferimento.** Questa copia nel repository è quella che fa fede. È stata approvata da Edo il 2026-12-05 e poi allineata, dopo una rilettura indipendente, alla specifica del formato (`docs/format/velario-vault-format-v1.md`) e al registro delle decisioni (`docs/DECISIONS.md`). Per ogni byte e ogni dettaglio crittografico vale la specifica del formato. Dove questo documento dice "fase N", la tabella di marcia (`docs/ROADMAP.md`) dice "tappa N"; la "fase 0" corrisponde alla tappa 0-bis (prototipi) e al Task 1 della tappa 1 (verifica delle librerie).
+
 ## Intento
 
 Velario è un'app gratuita e a codice aperto che cifra i file su macOS e su qualsiasi distribuzione Linux. L'utente tiene i file in una cassaforte: una cartella che sul disco contiene solo dati cifrati e che, una volta sbloccata, compare come un disco virtuale usabile da qualsiasi programma.
@@ -20,8 +22,8 @@ Velario protegge i file quando la cassaforte è chiusa. Non può proteggerli da 
 | --- | --- | --- |
 | Ladro o chi trova il computer, il disco o la chiavetta | La cassaforte chiusa | Nulla: né contenuti, né nomi, né struttura delle cartelle |
 | Fornitore del cloud o chi viola l'account cloud | Tutte le versioni dei file cifrati nel tempo | Quante voci ha ogni cartella e di che tipo (file, cartella, link), lunghezza approssimativa dei nomi, dimensioni arrotondate, date di modifica, e quali blocchi da 64 KiB cambiano tra una versione e l'altra |
-| Attaccante con grandi risorse che prova le password | La cassaforte chiusa e hardware dedicato | Ogni tentativo costa circa 1 secondo e 1 GiB di RAM |
-| Chi usa il computer con un altro account | Accesso al disco, non alla sessione dell'utente | Nulla, anche a cassaforte aperta (il disco virtuale è visibile solo al proprietario) |
+| Attaccante con grandi risorse che prova le password | La cassaforte chiusa e hardware dedicato | Con i parametri predefiniti ogni tentativo costa circa 1 secondo e 1 GiB di RAM sul computer che ha creato la cassaforte. Il profilo per telefono usa 256 MiB |
+| Chi usa il computer con un altro account | Accesso al disco, non alla sessione dell'utente | Nulla, anche a cassaforte aperta, se quell'account non ha privilegi di amministratore (il disco virtuale è visibile solo al proprietario; da verificare per ciascun backend macOS nei prototipi) |
 | Chi modifica di nascosto i file cifrati | Accesso in scrittura alla cassaforte | Non può leggere né falsificare contenuti. Può cancellare file, ripristinare vecchie versioni o scambiare due file tra loro: Velario rileva la manomissione dei contenuti, non queste tre azioni |
 
 ### Da cosa non protegge
@@ -66,7 +68,7 @@ Edo chiede la massima compatibilità possibile. Tradotta in un elenco verificabi
 
 | Ambito | Deve funzionare | Note |
 | --- | --- | --- |
-| macOS | Le versioni ancora aggiornate da Apple al momento del rilascio, su Apple Silicon e Intel | Da 15.4 in poi con macFUSE e FSKit. Sulle versioni precedenti con FUSE-T, se il prototipo di fase 0 lo conferma. Mai con l'estensione kernel |
+| macOS | Le versioni ancora aggiornate da Apple al momento del rilascio, su Apple Silicon e Intel | Da 15.4 in poi con macFUSE e FSKit. Sulle versioni precedenti con FUSE-T, se il prototipo (tappa 0-bis) lo conferma. Mai con l'estensione kernel |
 | Linux | Qualsiasi distribuzione con kernel 5.4 o successivo, x86-64 e ARM64, con o senza ambiente grafico | Finestra su X11 e Wayland. Provata su Debian, Ubuntu, Fedora, Arch e openSUSE |
 | Dischi | APFS, HFS+, ext4, btrfs, XFS, exFAT, NTFS, FAT32, condivisioni di rete SMB e NFS | Su FAT32 un file non può superare 4 GB: l'app lo dice prima di scrivere |
 | Sincronizzazione | iCloud Drive, Dropbox, Google Drive, OneDrive, Nextcloud, Syncthing, pCloud, MEGA, rsync | Il formato non dipende da nessuno di questi. Per ciascuno si riconosce lo schema dei nomi delle copie in conflitto |
@@ -114,11 +116,11 @@ L'agente è separato dalla finestra perché la libreria grafica è la parte più
 
 Su Apple Silicon l'estensione kernel classica di macFUSE obbliga l'utente ad abbassare la sicurezza di avvio del Mac, cosa inaccettabile per un'app di sicurezza. macFUSE 5.1 offre un backend basato su FSKit di Apple che gira in spazio utente: i volumi locali funzionano da macOS 15.4, quelli non locali richiedono macOS 26, e si attiva con l'opzione `backend=fskit` per i filesystem basati su libfuse3 ([annuncio macFUSE 5.1.0](https://macfuse.github.io/2025/10/30/macfuse-5.1.0.html)). Il crate `fuser` dichiara macOS come piattaforma non collaudata.
 
-Decisione: da macOS 15.4 il backend usa macFUSE con FSKit, collegandosi a libfuse3 di macFUSE. Sulle versioni precedenti usa FUSE-T. La fase 0 del piano è un prototipo usa e getta che verifica proprio questo. Se fallisce, l'alternativa è [FUSE-T](https://github.com/macos-fuse-t/fuse-t), che non usa estensioni kernel ed espone il disco tramite un server NFS locale. L'interfaccia comune di `velario-mount` rende la sostituzione indolore per il resto del codice.
+Decisione: da macOS 15.4 il backend usa macFUSE con FSKit, collegandosi a libfuse3 di macFUSE. Sulle versioni precedenti usa FUSE-T. La tappa 0-bis è un prototipo usa e getta che verifica proprio questo. Se macFUSE con FSKit non regge la prova, FUSE-T diventa l'unico backend macOS: [FUSE-T](https://github.com/macos-fuse-t/fuse-t), che non usa estensioni kernel ed espone il disco tramite un server NFS locale. L'interfaccia comune di `velario-mount` rende la sostituzione indolore per il resto del codice.
 
 ### Interfaccia grafica
 
-Candidati: Slint e iced. La scelta si fa in fase 0 con un prototipo di una schermata, valutando resa su macOS e Linux, accessibilità, campo password sicuro e licenza. L'icona nella barra di sistema usa un crate dedicato, indipendente dalla libreria scelta.
+Candidati: Slint e iced. La scelta si fa nella tappa 0-bis con un prototipo di una schermata, valutando resa su macOS e Linux, accessibilità, campo password sicuro e licenza. L'icona nella barra di sistema usa un crate dedicato, indipendente dalla libreria scelta.
 
 ## Formato della cassaforte (versione 1)
 
@@ -149,14 +151,14 @@ Tutte le cartelle dell'utente stanno allo stesso livello sotto `d/`, qualunque s
 ### Gerarchia delle chiavi
 
 1. **Chiave principale**: 32 byte casuali generati dal sistema operativo alla creazione. Non cambia mai e non è mai salvata in chiaro.
-2. **Sottochiavi**, derivate con HKDF-SHA-256 usando l'identificativo della cassaforte come sale e un'etichetta diversa per ciascuna: chiave dell'intestazione, chiave dei nomi (64 byte), chiave dei percorsi, chiave di protezione delle chiavi dei file.
+2. **Sottochiavi**, derivate con HKDF-SHA-256 usando l'identificativo della cassaforte come sale e un'etichetta diversa per ciascuna: chiave dell'intestazione, chiave dei nomi (64 byte), chiave dei percorsi, chiave di protezione delle chiavi dei file, chiave dei record (puntatori, link, copie degli identificativi).
 3. **Chiave del file**: 32 byte casuali per ogni file, salvati cifrati nell'intestazione del file stesso.
 
 ### Intestazione `vault.velario`
 
-File JSON con due campi: `protected`, i byte esatti di un documento JSON codificati in base64, e `mac`, un HMAC-SHA-256 di quei byte con la chiave dell'intestazione. Autenticare i byte esatti evita di dover definire una forma canonica del JSON.
+File JSON con tre campi: `velario`, la versione del contenitore; `protected`, i byte esatti di un documento JSON codificati in base64url; e `mac`, un HMAC-SHA-256 di quei byte con la chiave dell'intestazione. Autenticare i byte esatti evita di dover definire una forma canonica del JSON.
 
-Il documento protetto contiene: versione del formato, identificativo casuale della cassaforte (16 byte), sigla della suite crittografica, dimensione dei blocchi, schema di mascheramento, e l'elenco dei lucchetti. Ogni lucchetto ha identificativo, tipo, etichetta, parametri di derivazione, sale, e la chiave principale cifrata con XChaCha20-Poly1305 sotto la chiave del lucchetto, con identificativo della cassaforte e parametri del lucchetto come dati autenticati.
+Il documento protetto contiene: versione del formato, identificativo casuale della cassaforte (16 byte), sigla della suite crittografica, dimensione dei blocchi, schema di mascheramento, e l'elenco dei lucchetti. Ogni lucchetto ha identificativo, tipo, etichetta, parametri di derivazione, sale, e la chiave principale cifrata con XChaCha20-Poly1305 sotto la chiave del lucchetto, con identificativo della cassaforte e identificativo del lucchetto come dati autenticati. Gli altri parametri del lucchetto sono coperti dal `mac` dell'intestazione.
 
 L'intestazione pesa pochi kilobyte. Ogni modifica la riscrive in modo atomico e aggiorna la copia `.bak`. Perdere entrambe significa perdere la cassaforte, quindi l'app invita a esportarne una terza copia.
 
@@ -168,7 +170,7 @@ L'intestazione pesa pochi kilobyte. Ogni modifica la riscrive in modo atomico e 
 | Lunghezza | 56 byte | Nonce casuale da 24 byte e un pacchetto cifrato con la chiave del file: lunghezza reale e 8 byte di indicatori (per esempio il bit di eseguibilità). Riscritta quando la lunghezza cambia |
 | Blocco | fino a 65.576 byte | Nonce casuale da 24 byte, 64 KiB di contenuto cifrato, sigillo di autenticazione da 16 byte. Il numero d'ordine del blocco è un dato autenticato, quindi i blocchi non si possono riordinare né spostare in un altro file |
 
-Leggere o scrivere in un punto qualsiasi tocca solo i blocchi interessati. Ogni riscrittura usa un nonce nuovo. La chiave del file è separata dalla lunghezza perché una scrittura interrotta non possa mai renderla illeggibile: se la parte della lunghezza risulta danneggiata, il file si apre comunque alla lunghezza arrotondata, con zeri in coda.
+Leggere o scrivere in un punto qualsiasi tocca solo i blocchi interessati. Ogni riscrittura usa un nonce nuovo. La chiave del file è separata dalla lunghezza perché una scrittura interrotta non possa mai renderla illeggibile: se la parte della lunghezza risulta danneggiata, la lettura normale segnala il file come danneggiato, e il comando di riparazione può recuperarne il contenuto alla lunghezza arrotondata, con zeri in coda (decisione T17, da confermare).
 
 ### Dimensioni mascherate
 
@@ -319,16 +321,24 @@ Riga di comando e finestra fanno le stesse cose, perché entrambe parlano con lo
 | --- | --- |
 | `velario create <cartella>` | Crea una cassaforte: chiede la password, propone il recupero |
 | `velario unlock <cartella> [--mount <punto>]` | Sblocca e monta |
-| \`velario lock \[\<nome> | --all\]\` |
+| `velario lock [<nome>]` oppure `velario lock --all` | Blocca e smonta una cassaforte, o tutte |
 | `velario list` | Casseforti note e loro stato |
-| \`velario key list | add |
-| \`velario header export | restore\` |
+| `velario key list <cassaforte>` | Elenca i modi per aprirla (lucchetti) |
+| `velario key add <cassaforte> --kind <tipo>` | Aggiunge un lucchetto: `password`, `recovery-words`, `recovery-shares`, `emergency-password`, `fido2`, `quick-unlock` |
+| `velario key remove <cassaforte> <id>` | Toglie un lucchetto (mai l'ultimo) |
+| `velario key change <cassaforte> <id>` | Cambia la password di un lucchetto, o rigenera le parole di recupero |
+| `velario header export <cassaforte> <file>` | Salva una copia esterna dell'intestazione |
+| `velario header restore <cassaforte> <file>` | Ripristina l'intestazione da una copia |
 | `velario check [--repair]` | Verifica e riparazione |
 | `velario rekey <cartella> <nuova>` | Ricifra tutto con una chiave principale nuova |
 | `velario import <file...> --into <nome>` | Importazione verificata, con `--delete-originals` facoltativo |
-| \`velario encrypt | decrypt\` |
+| `velario encrypt <file> [--to <contatto>]... [--password]` | Cifra un file o una cartella in formato age |
+| `velario decrypt <file.age>` | Decifra un file in formato age |
 | `velario identity` e `velario contact` | Identità propria e rubrica |
 | `velario config` | Blocco automatico e altre impostazioni |
+| `velario open <cartella>` | Aggiunge all'elenco una cassaforte che esiste già |
+| `velario help [comando]` | Mostra la guida integrata o l'aiuto di un comando |
+| `velario --version` | Stampa la versione |
 
 Le password si leggono dal terminale senza eco, oppure da un descrittore di file per gli script. Mai da argomenti della riga di comando, che restano visibili nell'elenco dei processi. Ogni comando ha un'uscita `--json`.
 
@@ -339,7 +349,7 @@ Le password si leggono dal terminale senza eco, oppure da un descrittore di file
 |  Velario                                          [ + Nuova ] |
 +--------------------------------------------------------------+
 |  Documenti        ~/Dropbox/Documenti.velario                 |
-|  (aperta)         si blocca tra 12 min     [Apri] [Blocca]    |
+|  (aperta)      si blocca tra 12 min  [Mostra i file] [Blocca]  |
 |--------------------------------------------------------------|
 |  Foto             /Volumes/Esterno/Foto                       |
 |  (chiusa)                                       [Sblocca]     |
@@ -453,7 +463,6 @@ I bozzetti fissano contenuto, ordine e parole di ogni schermata. Colori, caratte
 |  (!) Chi trova il foglio può aprire la cassaforte.           |
 |      Conservalo in un posto sicuro, non sul computer.        |
 |                                                              |
-|  [Stampa]                                                    |
 |  [Opzioni avanzate...]   [Non voglio una via di riserva]     |
 |                                                              |
 |  [Guida]                    [< Indietro] [Le ho scritte >]   |
@@ -506,7 +515,7 @@ I bozzetti fissano contenuto, ordine e parole di ogni schermata. Colori, caratte
 |  < Indietro     Documenti                     (aperta)       |
 +--------------------------------------------------------------+
 |  Posizione      ~/Documenti/Documenti.velario                |
-|  Si blocca      tra 12 minuti        [Apri]  [Blocca ora]    |
+|  Si blocca   tra 12 minuti    [Mostra i file]  [Blocca ora]   |
 |--------------------------------------------------------------|
 |  Modi per aprirla                                            |
 |   Password                  attiva           [Cambia]        |
@@ -521,7 +530,7 @@ I bozzetti fissano contenuto, ordine e parole di ogni schermata. Colori, caratte
 |   [x] Dopo [ 15 ] minuti senza uso                           |
 |--------------------------------------------------------------|
 |  Manutenzione                                                |
-|   [Controlla integrità]  [Salva copia dell'intestazione]     |
+|   [Controlla integrità]  [Salva copia della serratura]      |
 |   [Importa file...]      [Rimuovi dall'elenco]               |
 +--------------------------------------------------------------+
 ```
@@ -558,7 +567,7 @@ I bozzetti fissano contenuto, ordine e parole di ogni schermata. Colori, caratte
 |                                                              |
 |   1. Premi "Scarica macFUSE": si apre il sito ufficiale.     |
 |   2. Apri il file scaricato e segui l'installazione.         |
-|   3. Torna qui: Velario si accorge da solo quando è pronto.  |
+|   3. Torna qui: Velario si accorge da sola quando è pronta.  |
 |                                                              |
 |  Stato:  macFUSE non ancora installato                       |
 |                                                              |
@@ -607,12 +616,12 @@ Poiché il codice è scritto da agenti AI e un errore crittografico non si vede 
 | Funzione | Libreria prevista | Stato della verifica |
 | --- | --- | --- |
 | XChaCha20-Poly1305 | `chacha20poly1305` (RustCrypto) | Revisione di NCC Group pubblicata nel febbraio 2020 su AES-GCM e ChaCha20-Poly1305 di RustCrypto ([rapporto](https://www.nccgroup.com/research/public-report-rustcrypto-aesgcm-and-chacha20pluspoly1305-implementation-review/)) |
-| AES-256-SIV | `aes-siv` (RustCrypto) | Da verificare in fase 0 |
-| Argon2id | `argon2` (RustCrypto) | Da verificare in fase 0 |
-| HKDF, HMAC, SHA-256 | `hkdf`, `hmac`, `sha2` (RustCrypto) | Da verificare in fase 0 |
-| Numeri casuali | Generatore del sistema operativo tramite `getrandom` | Da verificare in fase 0 |
-| Azzeramento della memoria | `zeroize`, `secrecy` | Da verificare in fase 0 |
-| Parole di recupero, SLIP-39, FIDO2, portachiavi | Da scegliere | Da scegliere in fase 0 |
+| AES-256-SIV | `aes-siv` (RustCrypto) | Da verificare nel Task 1 della tappa 1 |
+| Argon2id | `argon2` (RustCrypto) | Da verificare nel Task 1 della tappa 1 |
+| HKDF, HMAC, SHA-256 | `hkdf`, `hmac`, `sha2` (RustCrypto) | Da verificare nel Task 1 della tappa 1 |
+| Numeri casuali | Generatore del sistema operativo tramite `getrandom` | Da verificare nel Task 1 della tappa 1 |
+| Azzeramento della memoria | `zeroize`, `secrecy` | Da verificare nel Task 1 della tappa 1 |
+| Parole di recupero, SLIP-39, FIDO2, portachiavi | Da scegliere | Da scegliere nel piano della tappa che le usa |
 
 "Da verificare" significa: versione corrente, manutenzione attiva, revisioni indipendenti esistenti, avvisi di sicurezza noti. Dove una libreria non convince, l'alternativa è `aws-lc-rs` o `ring`. Le versioni sono fissate e ogni aggiornamento passa da una revisione esplicita.
 
@@ -651,7 +660,7 @@ Velario è gratuita e a codice aperto, sviluppata in un repository pubblico su G
 | 4. Finestra | `velario-gui` completa, icona nella barra di sistema, italiano e inglese | Tutto ciò che fa il terminale si fa dalla finestra |
 | 5. Lucchetti avanzati | Recupero a pezzi SLIP-39, password d'emergenza, chiave FIDO2, sblocco rapido, `rekey` | Ogni tipo di lucchetto ha i suoi test di andata e ritorno |
 | 6. File singolo | `velario-age`, identità, rubrica, codici QR | Un file cifrato da Velario si apre con lo strumento `age` di riferimento e viceversa |
-| 7. Pacchetti | Rilasci firmati e riproducibili per tutte le piattaforme | Installazione pulita verificata su macOS e su almeno Debian, Fedora e Arch |
+| 7. Pacchetti | Rilasci firmati e riproducibili per tutte le piattaforme | Installazione pulita verificata su macOS e su Debian, Ubuntu, Fedora, Arch e openSUSE |
 | 8. Revisione e 1.0 | Revisione esterna, correzioni, versione 1.0 | Il revisore non ha rilievi aperti di gravità alta |
 
 Telefono e Windows vengono dopo la 1.0.

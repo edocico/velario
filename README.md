@@ -14,7 +14,7 @@ Velario cifra i file su macOS e Linux. I file stanno in una **cassaforte**: una 
 | [Specifica del formato, versione 1](docs/format/velario-vault-format-v1.md) | Ogni byte della cassaforte, normativa (bozza, in inglese) | Sviluppatori, revisori |
 | [Tabella di marcia](docs/ROADMAP.md) | Le tappe, cosa produce ciascuna, come si chiude | Tutti |
 | [Registro delle decisioni](docs/DECISIONS.md) | Cosa è stato deciso, da chi, perché; questioni aperte | Tutti |
-| [Piano della tappa 1](docs/superpowers/plans/2026-12-05-velario-format.md) | Formato e nucleo crittografico, in 14 task | Sviluppatori |
+| [Piano della tappa 1](docs/superpowers/plans/2026-12-05-velario-format.md) | Formato e nucleo crittografico, in 15 task | Sviluppatori |
 | [Verifica delle librerie](docs/deps/crate-review.md) | Le sole librerie ammesse e come si approvano | Sviluppatori |
 | [Prove manuali](docs/testing/manual-test-checklist.md) | Lista delle prove su hardware reale | Chi collauda |
 | [AGENTS.md](AGENTS.md) | Regole vincolanti per chi scrive il codice | Agenti e sviluppatori |
